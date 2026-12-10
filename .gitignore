@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+# your chats are private: never commit them or the notes made from them
+data/
+out/
+*.pdf

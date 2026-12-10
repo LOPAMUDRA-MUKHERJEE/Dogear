@@ -1,0 +1,93 @@
+# All text patterns live here, not in the code. Values are regular expressions
+# in single quotes (TOML literal strings, so backslashes need no doubling).
+# To override, make your own file with only the keys you want to change and
+# run:  python -m dogear chat.pdf --config mine.toml
+
+[speakers]
+# One regex per label. Group 1 (optional) captures text on the same line as the label.
+user      = ['(?i)^\s*You said:\s*(.*)$']
+assistant = ['(?i)^\s*ChatGPT said:\s*(.*)$']
+
+[cleanup]
+# Lines that are exactly one of these get deleted (UI labels copied into the PDF text).
+# Risk: a real one-word line "SQL" would be deleted too.
+noise_lines = ["Plain text", "SQL", "Python", "Java", "JavaScript", "Bash", "JSON", "Copy code"]
+# Lines matching any of these regexes get deleted too (e.g. "Sun, Aug 30 at 11:09 PM" timestamps).
+noise_patterns = ['^\s*(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun),\s+\w{3,9}\s+\d{1,2}\s+at\s+\d{1,2}:\d{2}\s*(?:AM|PM)\s*$']
+# A line near the top/bottom of a page that repeats on this share of pages (digits ignored)
+# is treated as a print header/footer and removed.
+repeat_line_ratio = 0.4
+min_pages_for_repeat_check = 5
+
+[handoff]
+# A turn is "pasted context" if it has at least min_words words and shares this much of
+# its 5-word shingles with another turn (measured against the smaller turn)...
+min_words = 250
+containment = 0.3
+shingle_size = 5
+# ...or if it is a user message at least this long (people don't type 600 words).
+long_user_words = 600
+# Headings (searched inside the handoff text) that introduce a "what is left" list.
+remaining_headings = ['(?i)\b(remaining|left to do|still to do|pending|not yet covered|to be covered|next steps?)\b']
+remaining_max_lines = 40
+
+[sections]
+heading = [
+  '(?i)^\s*.{0,40}\bPhase\s+\d+\b.{0,60}$',               # "SQL Phase 4 — JOINS ★★★★★"
+  '^\s*(?:Section|Part|Topic|Lesson|Module)\s+\d+\b.*$',   # "Section 3: Joins"
+  '^\s*\d{1,2}[.)]\s+[A-Z][^.!]{1,70}$',                    # "7. OR", "2. Why do we need a database?"
+]
+
+[traps]
+# A short line with "trap" near the start, optional "12. " prefix, no final period.
+marker = ['(?i)^(?!.*[.]\s*$)\s*(?:\d{1,2}[.)]\s+)?.{0,35}\btraps?\b.{0,30}$']
+max_lines = 30
+
+[stars]
+# "JOINS ★★★★★" -> title JOINS, 5 stars
+rated_topic = ['^\s*(?P<title>[^★☆]{2,80}?)[\s:–-]*(?P<stars>★{1,5})[☆]*\s*$']
+
+[qa]
+question = ['(?i)^\s*(?:Interviewer|Q|Question)\s*:\s*(.*)$']
+answer   = ['(?i)^\s*(?:Answer|A|Ideal answer|Sample answer)\s*:\s*(.*)$']
+end      = ['^\s*[-—_=*]{3,}\s*$']          # horizontal rules end an answer
+max_question_lines = 6
+max_answer_lines = 40
+# "first_sentence": the answer stops at the first line ending in . ! or ?  (the PDF has no blank
+# lines, so the lesson's illustrations after the answer can't be told apart from the answer).
+# "until_next_marker": old behaviour, runs to the next heading/question/trap or the line cap.
+answer_mode = "first_sentence"
+sentence_end = '[.!?]\s*$'
+
+[stats]
+# A user message with at least this many words counts as "real" (not just "go").
+min_words_real = 6
+
+[md]
+# Patterns for the ChatGPT JSON text (markdown). Used by extract_md.py.
+heading = '^\s{0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$'
+fence = '^\s{0,3}(?:```|~~~)'
+rule = '^\s{0,3}(?:[-*_][ \t]*){3,}$'
+# "### Interviewer: text", "### Q: text", "### Q1. text", "### Question: text"
+question = ['(?i)^\s{0,3}(?:#{1,6}\s*)?[*_]{0,2}(?:Interviewer|Q\d*|Question)[*_]{0,2}\s*[:.)]\s*[*_]{0,2}\s*(.*)$']
+# "### Question 1" (the answer is elsewhere in the chat)
+practice = ['(?i)^\s{0,3}#{1,6}\s*(?:Question|Challenge|Task|Exercise|Practice)\s+\d+\b.*$']
+# "**Answer:**" or "Answer: text"
+answer_label = ['(?i)^\s{0,3}(?:#{1,6}\s*)?[*_]{0,2}(?:Answer|Ideal answer|Sample answer)[*_]{0,2}\s*:\s*[*_]{0,2}\s*(.*)$']
+trap_heading = '(?i)\btraps?\b'
+# A question block ends at a heading of this level or higher (1 = "#", 2 = "##"), a rule, or the next question/trap.
+end_level = 2
+answer_paragraphs = 1
+max_answer_lines = 30
+max_practice_lines = 12
+max_trap_lines = 60
+# "PHASE 8 — NORMALIZATION ★★★★"  and  "★★★★★ INNER JOIN"
+rated_end = ['^\s{0,3}(?:#{1,6}\s+)?(?P<title>[^★☆]{2,100}?)[\s:–—-]*(?P<stars>★{1,5})☆*\s*[*_]*\s*$']
+rated_first = ['^[\s*_>\-•]*(?P<stars>★{1,5})☆*\s+(?P<title>[^★☆]{2,60}?)\s*[*_]*\s*$']
+ignore_rated = '(?i)^(deep|medium|basic.*)$'
+# The block that holds the answers to "### Question N" practice blocks
+answers_heading = '(?i)^\s*(?:answers?|answer key|solutions?)\s*$'
+# A line that starts one entry: "**1**", "**2.**", "**Answer 3:**"
+answer_entry = '^\s{0,3}[*_]{1,2}(?:(?:Answer|Solution|Question|Q)\s*)?(\d+)\s*[.:)]?[*_]{1,2}\s*$'
+# A line saying the entry corrects itself; only what follows that paragraph is kept
+correction = ['(?i)\bcorrect(?:ed)?\s+(?:result|answer|output)s?\b']
